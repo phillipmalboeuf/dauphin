@@ -2,7 +2,7 @@ from core import app
 from core.helpers.json import to_json, json_formater
 from core.helpers.raise_error import raise_error
 
-from core.models.cms.piece import Piece
+from core.models.cms.interface import Interface
 from core.models.cms.page import Page
 from core.models.hotels.hotel import Hotel
 
@@ -22,7 +22,7 @@ app.caches['/errors'] = SimpleCache(default_timeout=600)
 def not_found(error):
 
 
-	if 'application/json' in request.headers['Accept']:
+	if 'application/json' in request.headers.get('Accept', ''):
 		return raise_error('server', 'not_found', 404, no_abort=True)
 
 	else:
@@ -37,19 +37,19 @@ def not_found(error):
 			cached_template = app.caches['/errors'].get(request.path)
 			if cached_template is None or app.config['DEBUG']:
 				response = {
-					# 'pieces': Interface._values(),
+					'interface': Interface.get(),
 					'pages': Page.list(),
 					'hotels': Hotel.list(),
 					'current_path': request.path,
 					'debugging': app.config['DEBUG']
 				}
-				# response['interface_json'] = json.dumps(response['pieces'], sort_keys=False, default=json_formater)
+				response['interface_json'] = json.dumps(response['interface'], sort_keys=False, default=json_formater)
 				response['lang_route'] = '/'
 
 				render = render_template('errors/' + str(error.code) + '.html', **response)
 				app.caches['/errors'].set(request.path, render, timeout=0)
-				return render
+				return render, error.code
 
 			else:
-				return cached_template
+				return cached_template, error.code
 
